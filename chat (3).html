@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat satelital</title>
+<style>
+  /* ---------- COLORES (cámbialos para probar) ---------- */
+  :root {
+    --degradado: linear-gradient(135deg, #3a3fd8, #8b3df0);
+    --tinta: #14143f;
+    --suave: #6b6e8f;
+    --bruma: #f3f2fb;
+    --senal: #ffb547;   /* todo lo del satélite */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font-family: system-ui, "Segoe UI", sans-serif; color: var(--tinta);
+    background: radial-gradient(circle at 20% 10%, #e3e1fb, #f7f6fd 60%);
+  }
+  button, input { font: inherit; color: inherit; }
+  button { border: none; background: none; cursor: pointer; padding: 0; }
+
+  /* ---------- MARCO DEL CELULAR ---------- */
+  .tel {
+    width: 100%; height: 100vh; display: flex; flex-direction: column;
+    overflow: hidden; background: white;
+  }
+  .ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .vista { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  .vista.on { display: flex; }
+
+  /* ---------- LISTA ---------- */
+  .titulo { padding: 18px 18px 4px; }
+  .titulo h2 { margin: 0; font-size: 1.9rem; letter-spacing: -.02em; }
+  .estado-chip { display: flex; align-items: center; gap: 8px; margin-top: 4px;
+    font-size: .82rem; color: var(--suave); }
+  .barras { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+  .barras i { width: 3px; border-radius: 1px; background: var(--senal); }
+  .barras i:nth-child(1) { height: 4px; } .barras i:nth-child(2) { height: 7px; }
+  .barras i:nth-child(3) { height: 10px; } .barras i:nth-child(4) { height: 12px; }
+  .barras i.off { background: #e4def5; }
+  .buscar { margin: 10px 18px 0; padding: 10px 14px; display: flex; align-items: center; gap: 8px;
+    border-radius: 16px; background: var(--bruma); color: var(--suave); }
+  .buscar input { flex: 1; border: none; background: none; outline: none; min-width: 0; color: var(--tinta); }
+  .chips { display: flex; gap: 8px; padding: 12px 18px; }
+  .chip { padding: 6px 14px; border-radius: 14px; background: var(--bruma); font-size: .85rem; color: var(--suave); }
+  .chip.on { background: #e5e0fc; color: #4b2bbd; font-weight: 600; }
+  .lista { flex: 1; overflow-y: auto; }
+  .item { display: flex; gap: 12px; align-items: center; padding: 10px 18px; cursor: pointer; }
+  .item:hover { background: var(--bruma); }
+  .av { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+    color: white; font-weight: 600; background: var(--a, #4f46e5); }
+  .nuevo .av { box-shadow: 0 0 0 2px white, 0 0 0 4px #8b3df0; }
+  .dt { flex: 1; min-width: 0; }
+  .fl { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .hr { font-size: .74rem; color: var(--suave); }
+  .nuevo .hr { color: #6d3fd9; font-weight: 600; }
+  .pv { font-size: .86rem; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv em { font-style: normal; color: #b87500; font-weight: 600; }
+  .pv i { font-style: normal; color: #3a3fd8; }
+  .bd { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid;
+    place-items: center; color: white; font-size: .72rem; background: var(--degradado); }
+  .vacio { padding: 24px 18px; color: var(--suave); text-align: center; }
+
+  .tabs { display: flex; justify-content: space-around; padding: 8px 8px 14px; border-top: 1px solid #eceaf8; }
+  .tel.en-conv .tabs { display: none; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .7rem; color: var(--suave); }
+  .tab span { width: 64px; height: 30px; border-radius: 15px; display: grid; place-items: center; }
+  .tab.on { color: var(--tinta); font-weight: 600; }
+  .tab.on span { background: #e5e0fc; color: #4b2bbd; }
+
+  /* ---------- CONVERSACIÓN ---------- */
+  .cab { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-bottom: 1px solid #eceaf8; }
+  .cab .av { width: 40px; height: 40px; }
+  .cab .quien { line-height: 1.25; min-width: 0; }
+  .cab small { color: var(--suave); display: flex; align-items: center; gap: 6px; }
+  .msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 6px;
+    background-color: var(--bruma); background-image: radial-gradient(#ddd8f3 1.2px, transparent 1.2px);
+    background-size: 22px 22px; }
+  .dia { align-self: center; margin: 4px 0; padding: 4px 12px; border-radius: 12px; font-size: .74rem;
+    background: white; color: var(--suave); }
+  .m { max-width: 78%; padding: 8px 12px 6px; border-radius: 16px; line-height: 1.35; font-size: .93rem;
+    overflow-wrap: anywhere; box-shadow: 0 1px 2px rgba(20,20,63,.08); }
+  .m .info { display: block; margin-top: 2px; text-align: right; font-size: .68rem; opacity: .8; }
+  .rec { align-self: flex-start; background: white; border-top-left-radius: 4px; }
+  .env { align-self: flex-end; color: white; background: var(--degradado); border-top-right-radius: 4px; }
+  .env .cola { color: #ffd88a; font-weight: 600; opacity: 1; }
+  .entrada { display: flex; align-items: center; gap: 8px; padding: 10px 12px 16px; background: white; }
+  .entrada input { flex: 1; min-width: 0; padding: 12px 16px; border: none; border-radius: 22px;
+    background: var(--bruma); outline: none; }
+  .enviar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+    color: white; background: var(--degradado); }
+
+  .cuenta { min-width: 30px; text-align: right; font-size: .72rem; color: var(--suave); }
+  .cuenta.casi { color: #b87500; font-weight: 600; }
+  .reiniciar { margin-top: 10px; padding: 8px 14px; border-radius: 14px; background: var(--bruma);
+    color: var(--suave); font-size: .82rem; }
+
+  /* ---------- SEÑAL ---------- */
+  .cont { flex: 1; overflow-y: auto; }
+  .sub { margin: 0 18px 10px; color: var(--suave); font-size: .9rem; }
+  .radar { margin: 0 18px; padding: 8px; border-radius: 26px;
+    background: radial-gradient(circle at 50% 35%, #2f2f86, #14143f); }
+  .radar svg { display: block; width: 100%; height: auto; max-height: 300px; }
+  .anillo { fill: none; stroke: rgba(255,255,255,.22); }
+  .eje { stroke: rgba(255,255,255,.12); }
+  .punto { fill: #cfc8f5; font-size: 11px; text-anchor: middle; }
+  .recorrido { fill: none; stroke: var(--senal); stroke-width: 2; stroke-dasharray: 2 7; opacity: .55; stroke-linecap: round; }
+  #sat { transition: opacity .4s; }
+  .pulso { fill: var(--senal); transform-box: fill-box; transform-origin: center; animation: pulso 2.4s ease-out infinite; }
+  @keyframes pulso { from { transform: scale(1); opacity: .6; } to { transform: scale(3.2); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .pulso { animation: none; opacity: .3; } }
+  .datos3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 18px 8px; }
+  .dato { padding: 10px 6px; border-radius: 16px; text-align: center; background: var(--bruma); }
+  .dato b { display: block; font-size: 1.1rem; }
+  .dato small { color: var(--suave); font-size: .74rem; }
+  .aviso { margin: 4px 18px 0; padding: 10px 12px; border-radius: 14px; background: #fff1d6; color: #8a5a00;
+    font-size: .84rem; line-height: 1.35; }
+  .otros { padding: 12px 18px 12px; }
+  .otros h3 { margin: 0 0 6px; font-size: .9rem; }
+  .sat { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: .88rem; }
+  .sat i { width: 9px; height: 9px; border-radius: 50%; background: #b9b3dc; }
+  .sat span { margin-left: auto; color: var(--suave); }
+  .tel { position: relative; }
+  .fila-titulo { display: flex; align-items: center; justify-content: space-between; }
+  .amigo-btn { padding: 7px 14px; border-radius: 16px; color: white; background: var(--degradado);
+    font-size: .85rem; font-weight: 600; }
+  .yo { margin-top: 2px; font-size: .8rem; color: var(--suave); }
+  .capa { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center;
+    padding: 24px; background: rgba(20,20,63,.55); }
+  .capa.on { display: flex; }
+  #login { background: var(--degradado); }
+  .tarjeta { width: 100%; padding: 20px; border-radius: 22px; background: white; }
+  .tarjeta h3 { margin: 0 0 6px; font-size: 1.2rem; }
+  .tarjeta p { margin: 0 0 12px; color: var(--suave); font-size: .9rem; line-height: 1.4; }
+  .tarjeta input { width: 100%; padding: 12px 14px; border: 1px solid #d9d5ee; border-radius: 14px; outline: none; }
+  .error { min-height: 1.2em; margin: 8px 0; font-size: .84rem; color: #b3261e; }
+  .botones { display: flex; justify-content: flex-end; gap: 8px; }
+  .pri, .sec { padding: 10px 18px; border-radius: 14px; font-weight: 600; }
+  .pri { color: white; background: var(--degradado); }
+  .sec { background: var(--bruma); color: var(--suave); }
+  @supports (height: 100dvh) { .tel { height: 100dvh; } }
+  .tarjeta { max-width: 420px; }
+  .item.activa { background: #e8e4fb; }
+
+  /* Panel derecho cuando todavía no abres ningún chat */
+  .placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; color: var(--suave); background: var(--bruma); }
+  .placeholder h2 { margin: 0 0 6px; color: var(--tinta); }
+  .placeholder p { margin: 0; max-width: 320px; line-height: 1.45; }
+  .logo-g { width: 84px; height: 84px; margin-bottom: 16px; border-radius: 50%; display: grid;
+    place-items: center; color: white; background: var(--degradado); }
+  .logo-g .ic { width: 40px; height: 40px; }
+  #v-conv:not(.abierto) > :not(.placeholder) { display: none; }
+  #v-conv.abierto > .placeholder { display: none; }
+
+  /* ---------- COMPUTADOR: como WhatsApp Web ---------- */
+  @media (min-width: 800px) {
+    .tel { display: grid; grid-template-columns: 76px 380px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .tabs { grid-column: 1; grid-row: 1; flex-direction: column; justify-content: flex-start; gap: 14px;
+      padding: 18px 0; border-top: none; border-right: 1px solid #eceaf8; background: var(--bruma); }
+    .tel.en-conv .tabs { display: flex; }
+    #v-chats, #v-senal, #v-conv { grid-row: 1; min-height: 0; }
+    #v-chats { grid-column: 2; border-right: 1px solid #eceaf8; }
+    #v-conv { grid-column: 3; }
+    #v-senal { grid-column: 2 / 4; }
+    .tel:not(.en-senal) #v-chats, .tel:not(.en-senal) #v-conv { display: flex; }
+    .tel.en-senal #v-chats, .tel.en-senal #v-conv { display: none; }
+    #atras { display: none; }
+    .msgs { padding: 20px 7%; }
+    .m { max-width: 65%; }
+    #v-senal .titulo, #v-senal .sub, #v-senal .cont { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; }
+  }
+  .yo { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .av.mini { width: 28px; height: 28px; font-size: .8rem; cursor: pointer; }
+  .av.conFoto { background-size: cover; background-position: center; }
+  .adj { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--suave); }
+  .foto-msg { display: block; max-width: 100%; max-height: 260px; margin-bottom: 4px; border-radius: 10px; cursor: zoom-in; }
+  .peso { display: block; margin-bottom: 4px; font-size: .68rem; opacity: .75; }
+  #visor { cursor: zoom-out; }
+  #visor img { max-width: 92%; max-height: 86%; border-radius: 12px; background: white; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-senal" viewBox="0 0 24 24"><path d="M5 19v-3M10 19v-7M15 19V8M20 19V4"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></symbol>
+  <symbol id="i-foto" viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+</svg>
+
+<div class="tel" id="tel">
+
+  <!-- VISTA 1: lista de chats -->
+  <section class="vista on" id="v-chats">
+    <div class="titulo">
+      <div class="fila-titulo"><h2>Chats</h2><button class="amigo-btn" id="btn-amigo">+ Amigo</button></div>
+      <div class="yo"><button class="av mini" id="mi-foto" title="Cambiar mi foto" aria-label="Cambiar mi foto"></button><span id="yo"></span></div>
+      <div class="estado-chip"><span class="barras" data-barras><i></i><i></i><i></i><i></i></span><span data-estado></span></div>
+    </div>
+    <label class="buscar"><svg class="ic"><use href="#i-buscar"/></svg><input id="buscar" placeholder="Buscar chats o personas"></label>
+    <div class="chips">
+      <button class="chip on" data-filtro="todos">Todos</button>
+      <button class="chip" data-filtro="nuevos">No leídos</button>
+    </div>
+    <div class="lista" id="lista"></div>
+  </section>
+
+  <!-- VISTA 2: conversación -->
+  <section class="vista" id="v-conv">
+    <div class="placeholder">
+      <div class="logo-g"><svg class="ic"><use href="#i-senal"/></svg></div>
+      <h2>Chat satelital</h2>
+      <p>Elige un chat de la lista o añade un amigo con "+ Amigo" para empezar a escribir.</p>
+    </div>
+    <div class="cab">
+      <button id="atras" aria-label="Volver"><svg class="ic"><use href="#i-atras"/></svg></button>
+      <div class="av" id="cab-av"></div>
+      <div class="quien">
+        <b id="cab-nombre"></b>
+        <small><span class="barras" data-barras><i></i><i></i><i></i><i></i></span><span data-estado></span></small>
+      </div>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="entrada">
+      <button class="adj" id="btn-foto" aria-label="Enviar foto"><svg class="ic"><use href="#i-foto"/></svg></button>
+      <input id="texto" placeholder="Escribe un mensaje" autocomplete="off" maxlength="160">
+      <span class="cuenta" id="cuenta"></span>
+      <button class="enviar" id="enviar" aria-label="Enviar"><svg class="ic"><use href="#i-enviar"/></svg></button>
+    </div>
+  </section>
+
+  <!-- VISTA 3: señal -->
+  <section class="vista" id="v-senal">
+    <div class="titulo"><h2>Señal</h2></div>
+    <p class="sub" id="fuente">Satélite más cercano a ti</p>
+    <div class="cont">
+      <div class="radar">
+        <svg viewBox="0 0 300 300" role="img" aria-label="Radar del cielo con la posición de los satélites sobre ti">
+          <circle class="anillo" cx="150" cy="150" r="130"/><circle class="anillo" cx="150" cy="150" r="87"/>
+          <circle class="anillo" cx="150" cy="150" r="43"/>
+          <line class="eje" x1="150" y1="20" x2="150" y2="280"/><line class="eje" x1="20" y1="150" x2="280" y2="150"/>
+          <text class="punto" x="150" y="14">N</text><text class="punto" x="292" y="154">E</text>
+          <text class="punto" x="150" y="296">S</text><text class="punto" x="8" y="154">O</text>
+          <path class="recorrido" id="ruta" d="M 270 120 Q 220 250 90 255"/>
+          <g id="cielo"></g>
+          <circle cx="150" cy="150" r="6" fill="#8b3df0"/>
+          <circle cx="150" cy="150" r="11" fill="none" stroke="#8b3df0" stroke-width="2" opacity=".5"/>
+          <g id="sat">
+            <circle class="pulso" r="7"/><circle r="7" fill="#ffb547"/>
+            <text class="punto" y="24" style="fill:#fff;font-weight:600">SAT-07</text>
+          </g>
+        </svg>
+      </div>
+      <div class="datos3">
+        <div class="dato"><b id="d-dist">—</b><small>Distancia</small></div>
+        <div class="dato"><b id="d-elev">—</b><small>Sobre el horizonte</small></div>
+        <div class="dato"><b id="d-dir">—</b><small>Dirección</small></div>
+      </div>
+      <div class="aviso" id="aviso"></div>
+      <div class="otros">
+        <h3>Otros satélites sobre ti</h3>
+        <div id="otros-sats"></div>
+        
+        
+        <button class="reiniciar" id="reiniciar">Cerrar sesión y borrar mis chats</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="capa" id="panel">
+    <div class="tarjeta">
+      <h3>Añadir amigo</h3>
+      <p>Escribe su nombre de usuario. Tiene que haber entrado antes a la app.</p>
+      <input id="amigo-nombre" placeholder="Nombre de usuario" maxlength="20" autocomplete="off">
+      <div class="error" id="amigo-error"></div>
+      <div class="botones"><button class="sec" id="cancelar-amigo">Cancelar</button><button class="pri" id="agregar-amigo">Añadir</button></div>
+    </div>
+  </div>
+
+  <div class="capa on" id="login">
+    <div class="tarjeta">
+      <h3>Chat satelital</h3>
+      <p>Elige tu nombre de usuario. Tus amigos te encontrarán con él.</p>
+      <input id="login-nombre" placeholder="Tu nombre de usuario" maxlength="20" autocomplete="off">
+      <div class="error" id="login-error"></div>
+      <div class="botones"><button class="pri" id="login-entrar">Entrar</button></div>
+    </div>
+  </div>
+
+  <input type="file" id="archivo-foto" accept="image/*" hidden>
+  <div class="capa" id="visor"><img id="visor-img" alt="Foto ampliada"></div>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="chats"><span><svg class="ic"><use href="#i-chat"/></svg></span>Chats</button>
+    <button class="tab" data-tab="senal"><span><svg class="ic"><use href="#i-senal"/></svg></span>Señal</button>
+  </nav>
+</div>
+
+<script src="/satellite.js"></script>
+<script>
+/* ============ UTILIDADES ============ */
+const $ = s => document.querySelector(s);
+const el = (tag, clase, texto) => {
+  const n = document.createElement(tag);
+  if (clase) n.className = clase;
+  if (texto != null) n.textContent = texto;      // textContent: lo que escribe la gente nunca se interpreta como HTML
+  return n;
+};
+const hora = () => new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+const marca = e => e === 'entregado' ? '✓✓' : e === 'enviado' ? '✓' : e === 'fallo' ? 'No entregado' : 'En cola';
+const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const poner = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const quitar = k => { try { localStorage.removeItem(k); } catch (e) {} };
+
+const COLORES = ['#4f46e5', '#7c3aed', '#0ea5e9', '#6366f1', '#a855f7', '#3b82f6', '#8b5cf6'];
+
+/* ============ FOTOS ============ */
+/* Solo JPEG pequeños en base64: así una "foto" nunca puede llevar código escondido */
+const esFoto = s => typeof s === 'string' && s.length < 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s);
+const kb = s => Math.max(1, Math.round(s.length * 0.75 / 1024));
+
+/* Muestra la foto en un círculo; si no hay foto, la inicial */
+function pintarAv(nodo, ini, color, foto) {
+  nodo.style.setProperty('--a', color);
+  if (esFoto(foto)) { nodo.textContent = ''; nodo.style.backgroundImage = `url("${foto}")`; nodo.classList.add('conFoto'); }
+  else { nodo.textContent = ini; nodo.style.backgroundImage = ''; nodo.classList.remove('conFoto'); }
+}
+
+/* Reduce una imagen: la achica, la comprime en JPEG y repite hasta que pese menos de maxChars */
+function reducir(archivo, lado, recortar, maxChars) {
+  return new Promise((ok, mal) => {
+    const url = URL.createObjectURL(archivo), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (recortar) { const m = Math.min(sw, sh); sx = (sw - m) / 2; sy = (sh - m) / 2; sw = sh = m; }   // cuadrada, centrada
+      let lad = lado, q = 0.6;
+      for (let i = 0; i < 8; i++) {
+        const esc = Math.min(1, lad / Math.max(sw, sh));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(sw * esc)); c.height = Math.max(1, Math.round(sh * esc));
+        const cx = c.getContext('2d');
+        cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);     // fondo blanco (PNG con transparencia)
+        cx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        const d = c.toDataURL('image/jpeg', q);
+        if (d.length <= maxChars) return ok(d);
+        q = Math.max(0.3, q - 0.1); lad = Math.round(lad * 0.85);
+      }
+      mal(new Error('es demasiado pesada'));
+    };
+    img.onerror = () => mal(new Error('no se pudo leer'));
+    img.src = url;
+  });
+}
+
+
+/* Satélite: los tiempos están acelerados para poder probar (un pase real dura minutos) */
+const PASE = 40, ESPERA = 20;
+const inicio = Date.now() - 0.4 * PASE * 1000;
+
+/* Clave secreta de este navegador: con ella el servidor sabe que tu nombre es tuyo */
+let CLAVE = leer('clave');
+if (!CLAVE) {
+  CLAVE = crypto.randomUUID ? crypto.randomUUID()
+    : Array.from({ length: 4 }, () => Math.random().toString(36).slice(2)).join('');
+  poner('clave', CLAVE);
+}
+
+/* ============ ESTADO ============ */
+let CHATS = [], actual = null, vista = 'chats', filtro = 'todos', visible = true;
+let NOMBRE = null, cargadoPara = null, dentro = false, ws = null;
+const enLinea = () => !!(ws && ws.readyState === 1 && dentro);
+
+/* ============ GUARDADO (en este navegador, por usuario) ============ */
+const llave = () => 'chat-satelital-v2-' + NOMBRE.toLowerCase();
+function cargar() {
+  CHATS = [];
+  try { const g = JSON.parse(leer(llave())); if (Array.isArray(g)) CHATS = g; } catch (e) {}
+  CHATS.forEach(c => c.msgs.forEach(m => { if (m.e === 'enviado') m.e = 'cola'; }));   // envío a medias → cola
+}
+function guardar() { if (NOMBRE) poner(llave(), JSON.stringify(CHATS)); }
+
+function chatCon(nombre) {
+  const id = nombre.toLowerCase();
+  let c = CHATS.find(x => x.id === id);
+  if (!c) {
+    const color = COLORES[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COLORES.length];
+    c = { id, nombre, ini: nombre[0].toUpperCase(), color, nuevos: 0, ult: Date.now(), msgs: [] };
+    CHATS.push(c);
+  }
+  return c;
+}
+
+/* ============ NAVEGACIÓN ============ */
+function mostrar(v) {
+  vista = v;
+  if (v === 'senal') pedirUbicacion();
+  ['chats', 'conv', 'senal'].forEach(x => $('#v-' + x).classList.toggle('on', x === v));
+  $('#tel').classList.toggle('en-conv', v === 'conv');
+  $('#tel').classList.toggle('en-senal', v === 'senal');
+  document.querySelectorAll('.tab').forEach(t =>
+    t.classList.toggle('on', t.dataset.tab === (v === 'senal' ? 'senal' : 'chats')));
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => mostrar(t.dataset.tab));
+$('#atras').onclick = () => { actual = null; $('#v-conv').classList.remove('abierto'); pintarLista(); mostrar('chats'); };
+
+/* ============ LISTA DE CHATS ============ */
+function pintarLista() {
+  const q = $('#buscar').value.trim().toLowerCase();
+  const lista = $('#lista');
+  lista.replaceChildren();
+  const orden = [...CHATS].sort((a, b) => b.ult - a.ult);
+  const visibles = orden.filter(c => c.nombre.toLowerCase().includes(q) && (filtro === 'todos' || c.nuevos > 0));
+  if (!visibles.length) {
+    lista.append(el('div', 'vacio', CHATS.length ? 'No hay chats que mostrar' : 'Aún no tienes chats. Toca "+ Amigo" para empezar.'));
+  }
+  for (const c of visibles) {
+    const m = c.msgs[c.msgs.length - 1];
+    const item = el('div', 'item' + (c.nuevos ? ' nuevo' : '') + (c === actual ? ' activa' : ''));
+    const av = el('div', 'av'); pintarAv(av, c.ini, c.color, c.foto);
+    const dt = el('div', 'dt');
+    const f1 = el('div', 'fl'); f1.append(el('b', null, c.nombre), el('span', 'hr', m ? m.h : ''));
+    const f2 = el('div', 'fl');
+    const pv = el('span', 'pv');
+    if (!m) pv.append('Escribe el primer mensaje');
+    else {
+      if (m.de === 'env') {
+        if (m.e === 'cola' || m.e === 'fallo') pv.append(el('em', null, marca(m.e)), ' · ');
+        else pv.append(el('i', null, marca(m.e) + ' '));
+      }
+      pv.append((m.img ? (m.t ? 'Foto: ' : 'Foto') : '') + (m.t || ''));
+    }
+    f2.append(pv);
+    if (c.nuevos) f2.append(el('span', 'bd', c.nuevos));
+    dt.append(f1, f2);
+    item.append(av, dt);
+    item.onclick = () => abrir(c);
+    lista.append(item);
+  }
+}
+$('#buscar').oninput = pintarLista;
+document.querySelectorAll('[data-filtro]').forEach(b => b.onclick = () => {
+  filtro = b.dataset.filtro;
+  document.querySelectorAll('[data-filtro]').forEach(x => x.classList.toggle('on', x === b));
+  pintarLista();
+});
+
+/* ============ CONVERSACIÓN ============ */
+function abrir(c) {
+  actual = c; c.nuevos = 0;
+  pintarAv($('#cab-av'), c.ini, c.color, c.foto);
+  $('#cab-nombre').textContent = c.nombre;
+  guardar(); actualizarCuenta(); pintarLista(); pintarMsgs();
+  $('#v-conv').classList.add('abierto'); mostrar('conv'); $('#texto').focus();
+}
+function pintarMsgs() {
+  if (!actual) return;
+  const cont = $('#msgs');
+  cont.replaceChildren(el('div', 'dia', actual.msgs.length ? 'Hoy' : 'Escribe tu primer mensaje'));
+  for (const m of actual.msgs) {
+    const b = el('div', 'm ' + m.de);
+    if (esFoto(m.img)) {
+      const im = el('img', 'foto-msg'); im.src = m.img; im.alt = 'Foto enviada'; im.onclick = () => abrirVisor(m.img);
+      b.append(im, el('span', 'peso', 'Foto · ' + kb(m.img) + ' KB'));   // lo que pesa viajar por satélite
+    }
+    if (m.t) b.append(m.t);
+    const aviso = m.e === 'cola' || m.e === 'fallo';
+    b.append(el('span', 'info' + (aviso ? ' cola' : ''), m.de === 'env' ? m.h + ' ' + marca(m.e) : m.h));
+    cont.append(b);
+  }
+  cont.scrollTop = cont.scrollHeight;
+}
+function repintar() { pintarLista(); pintarMsgs(); guardar(); }
+
+function enviar() {
+  const t = $('#texto').value.trim();
+  if (t && actual) encolar(t, null);
+}
+function encolar(t, img) {                          // todo mensaje (texto o foto) empieza "en cola"
+  if (!actual || (!t && !img)) return;
+  const m = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), de: 'env', t, h: hora(), e: 'cola' };
+  if (img) m.img = img;
+  actual.msgs.push(m);
+  actual.ult = Date.now();
+  $('#texto').value = ''; actualizarCuenta();
+  repintar(); tick();
+}
+$('#enviar').onclick = enviar;
+$('#texto').onkeydown = e => { if (e.key === 'Enter') enviar(); };
+
+/* Los mensajes satelitales son cortos: máximo 160 caracteres */
+function actualizarCuenta() {
+  const n = $('#texto').value.length;
+  $('#cuenta').textContent = n ? 160 - n : '';
+  $('#cuenta').classList.toggle('casi', n >= 140);
+}
+$('#texto').oninput = actualizarCuenta;
+
+$('#reiniciar').onclick = () => {
+  if (!confirm('¿Cerrar sesión y borrar tus chats de este dispositivo?')) return;
+  if (NOMBRE) quitar(llave());
+  quitar('nombre');
+  location.reload();
+};
+
+/* Hay satélite y servidor: la cola sale */
+function vaciarCola() {
+  if (!enLinea()) return;
+  for (const c of CHATS) for (const m of c.msgs) {
+    if (m.e !== 'cola') continue;
+    m.e = 'enviado';
+    ws.send(JSON.stringify({ tipo: 'msg', id: m.id, para: c.nombre, t: m.t, img: m.img }));
+  }
+  repintar();
+}
+
+/* ============ FOTOS: perfil y chat ============ */
+const llaveFoto = () => 'chat-satelital-foto-' + NOMBRE.toLowerCase();
+function pintarMini() {
+  if (!NOMBRE) return;
+  pintarAv($('#mi-foto'), NOMBRE[0].toUpperCase(), '#7c3aed', leer(llaveFoto()));
+}
+function pedirFotos(nombres) {
+  if (!enLinea()) return;
+  const n = (nombres || CHATS.map(c => c.nombre)).slice(0, 30);
+  if (n.length) ws.send(JSON.stringify({ tipo: 'fotos', nombres: n }));
+}
+function abrirVisor(src) { $('#visor-img').src = src; $('#visor').classList.add('on'); }
+$('#visor').onclick = () => $('#visor').classList.remove('on');
+
+let modoFoto = null;
+$('#mi-foto').onclick = () => { modoFoto = 'perfil'; $('#archivo-foto').click(); };
+$('#btn-foto').onclick = () => { if (actual) { modoFoto = 'chat'; $('#archivo-foto').click(); } };
+$('#archivo-foto').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  const modo = modoFoto; modoFoto = null;
+  if (!f || !modo) return;
+  try {
+    if (modo === 'perfil') {
+      const d = await reducir(f, 96, true, 14000);                  // 96 px, cuadrada, ~3-6 KB
+      poner(llaveFoto(), d); pintarMini();
+      if (enLinea()) ws.send(JSON.stringify({ tipo: 'perfil', foto: d }));
+    } else if (actual) {
+      const d = await reducir(f, 200, false, 24000);                // máx. 200 px, ~5-15 KB
+      encolar($('#texto').value.trim(), d);                         // lo escrito en la caja va como pie de foto
+    }
+  } catch (err) { alert('No se pudo usar esa imagen: ' + err.message + '.'); }
+};
+
+/* ============ AMIGOS ============ */
+function cerrarPanel() { $('#panel').classList.remove('on'); $('#amigo-nombre').value = ''; $('#amigo-error').textContent = ''; }
+$('#btn-amigo').onclick = () => { $('#panel').classList.add('on'); $('#amigo-nombre').focus(); };
+$('#cancelar-amigo').onclick = cerrarPanel;
+function agregarAmigo() {
+  const n = $('#amigo-nombre').value.trim();
+  if (!n) return;
+  if (!enLinea()) { $('#amigo-error').textContent = 'Sin conexión con el servidor.'; return; }
+  ws.send(JSON.stringify({ tipo: 'amigo', nombre: n }));
+}
+$('#agregar-amigo').onclick = agregarAmigo;
+$('#amigo-nombre').onkeydown = e => { if (e.key === 'Enter') agregarAmigo(); };
+
+/* ============ SERVIDOR ============ */
+function mostrarLogin(texto) { $('#login').classList.add('on'); $('#login-error').textContent = texto || ''; }
+function entrar(nombre) { ws.send(JSON.stringify({ tipo: 'entrar', nombre, clave: CLAVE })); }
+function intentarLogin() {
+  const n = $('#login-nombre').value.trim();
+  if (!n) { $('#login-error').textContent = 'Escribe un nombre.'; return; }
+  if (!ws || ws.readyState !== 1) { $('#login-error').textContent = 'Sin conexión con el servidor.'; return; }
+  $('#login-error').textContent = 'Entrando…';
+  entrar(n);
+}
+$('#login-entrar').onclick = intentarLogin;
+$('#login-nombre').onkeydown = e => { if (e.key === 'Enter') intentarLogin(); };
+
+function conectar() {
+  if (!location.host) { mostrarLogin('Abre la app desde la dirección del servidor para poder chatear.'); return; }
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => {
+    const guardado = NOMBRE || leer('nombre');
+    if (guardado) entrar(guardado); else $('#login-error').textContent = '';
+  };
+  ws.onmessage = ev => {
+    let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+
+    if (d.tipo === 'entrar') {
+      if (!d.ok) { dentro = false; if (!NOMBRE) quitar('nombre'); mostrarLogin(d.error); return; }
+      NOMBRE = d.nombre; dentro = true; poner('nombre', NOMBRE);
+      if (cargadoPara !== NOMBRE) { cargar(); cargadoPara = NOMBRE; }
+      $('#yo').textContent = 'Conectado como ' + NOMBRE;
+      $('#login').classList.remove('on');
+      pintarMini();
+      const mia = leer(llaveFoto());                // si el servidor se reinició, vuelve a subir mi foto
+      if (mia) ws.send(JSON.stringify({ tipo: 'perfil', foto: mia }));
+      pedirFotos();
+      repintar();
+    } else if (d.tipo === 'amigo') {
+      if (!d.ok) { $('#amigo-error').textContent = d.error; return; }
+      const c = chatCon(d.nombre); c.foto = esFoto(d.foto) ? d.foto : '';
+      cerrarPanel(); repintar(); abrir(c);
+    } else if (d.tipo === 'ack') {
+      for (const c of CHATS) for (const m of c.msgs) if (m.id === d.id) m.e = d.error ? 'fallo' : 'entregado';
+      repintar();
+    } else if (d.tipo === 'fotos') {
+      for (const [nombre, foto] of Object.entries(d.fotos || {})) {
+        const c = CHATS.find(x => x.id === nombre.toLowerCase());
+        if (c) c.foto = esFoto(foto) ? foto : '';
+      }
+      if (actual) pintarAv($('#cab-av'), actual.ini, actual.color, actual.foto);
+      repintar();
+    } else if (d.tipo === 'foto') {                 // un amigo cambió su foto: pídela
+      if (CHATS.some(x => x.id === String(d.nombre).toLowerCase())) pedirFotos([d.nombre]);
+    } else if (d.tipo === 'perfil') {
+      if (!d.ok) alert(d.error);
+    } else if (d.tipo === 'msg') {
+      const c = chatCon(d.de);
+      const rec = { de: 'rec', t: d.t || '', h: d.h };
+      if (esFoto(d.img)) rec.img = d.img;
+      c.msgs.push(rec);
+      c.ult = Date.now();
+      if (actual !== c) c.nuevos++;
+      repintar();
+    }
+  };
+  ws.onclose = () => { dentro = false; setTimeout(conectar, 2000); };   // si se cae, reintenta
+}
+
+/* ============ SATÉLITE ============ */
+/* Con el servidor: satélites Iridium NEXT reales (órbitas públicas de CelesTrak + cálculo SGP4).
+   Sin esos datos: simulación. */
+let SATS = [];
+let OBS = { latitude: 4.6 * Math.PI / 180, longitude: -74.1 * Math.PI / 180, height: 0.3 };   // aproximado: Colombia
+let ubicacion = 'aproximada', pidioUbicacion = false;
+const ELEV_MIN = 10;      // por debajo de 10° sobre el horizonte no hay línea de vista
+
+async function cargarSatelites() {
+  try {
+    if (typeof satellite === 'undefined') return;
+    const r = await fetch('/api/satelites');
+    if (!r.ok) return;
+    const L = (await r.text()).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const lista = [];
+    for (let i = 0; i + 2 < L.length; i += 3) {          // cada satélite: nombre + 2 líneas de órbita
+      try { lista.push({ nombre: L[i].replace(/^0 /, ''), rec: satellite.twoline2satrec(L[i + 1], L[i + 2]) }); } catch (e) {}
+    }
+    if (lista.length) SATS = lista;
+  } catch (e) { /* sin datos: se queda la simulación */ }
+}
+
+function pedirUbicacion() {
+  if (pidioUbicacion || !navigator.geolocation) return;
+  pidioUbicacion = true;
+  navigator.geolocation.getCurrentPosition(p => {
+    OBS = { latitude: p.coords.latitude * Math.PI / 180, longitude: p.coords.longitude * Math.PI / 180,
+            height: (p.coords.altitude || 0) / 1000 };
+    ubicacion = 'tuya';
+  }, () => {}, { timeout: 15000 });
+}
+
+/* Satélites reales sobre tu horizonte, del más alto (el más cercano) al más bajo */
+function cielo(fecha) {
+  const gmst = satellite.gstime(fecha);
+  const arriba = [];
+  for (const s of SATS) {
+    const pv = satellite.propagate(s.rec, fecha);
+    if (!pv.position) continue;
+    const la = satellite.ecfToLookAngles(OBS, satellite.eciToEcf(pv.position, gmst));
+    const elev = la.elevation * 180 / Math.PI;
+    if (elev >= ELEV_MIN) arriba.push({ nombre: s.nombre, elev, az: (la.azimuth * 180 / Math.PI + 360) % 360, dist: la.rangeSat });
+  }
+  return arriba.sort((a, b) => b.elev - a.elev);
+}
+
+/* Simulación (cuando no hay datos reales) */
+const bez = (t, a, b, c) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t ** 2 * c;
+function posSim(ciclo) {
+  const t = ciclo / PASE;
+  const x = bez(t, 270, 220, 90), y = bez(t, 120, 250, 255);
+  const r = Math.hypot(x - 150, y - 150);
+  const elev = Math.max(0, 90 - r / 130 * 90);
+  const e = elev * Math.PI / 180, R = 6371, h = 780;
+  const dist = Math.sqrt((R + h) ** 2 - (R * Math.cos(e)) ** 2) - R * Math.sin(e);
+  const az = (Math.atan2(x - 150, 150 - y) * 180 / Math.PI + 360) % 360;
+  return { nombre: 'SAT-07 (simulado)', elev, az, dist };
+}
+
+/* Posición en el radar: el centro es "justo encima de ti" y el borde es el horizonte */
+const enRadar = s => {
+  const r = 130 * (90 - s.elev) / 90, a = s.az * Math.PI / 180;
+  return { x: 150 + r * Math.sin(a), y: 150 - r * Math.cos(a) };
+};
+
+function tick() {
+  const antes = visible;
+  const enCola = CHATS.reduce((n, c) => n + c.msgs.filter(m => m.e === 'cola').length, 0);
+  const real = SATS.length > 0 && typeof satellite !== 'undefined';
+  let principal = null, otros = [], falta = 0;
+
+  if (real) {
+    const lista = cielo(new Date());
+    visible = lista.length > 0;
+    principal = lista[0] || null; otros = lista.slice(1);
+  } else {
+    const ciclo = ((Date.now() - inicio) / 1000) % (PASE + ESPERA);
+    visible = ciclo < PASE;
+    if (visible) principal = posSim(ciclo);
+    falta = Math.ceil(PASE + ESPERA - ciclo);
+  }
+
+  let barras = 0, texto, aviso;
+  if (principal) {
+    const e = principal.elev;
+    barras = e > 40 ? 4 : e > 25 ? 3 : e > 10 ? 2 : 1;
+    const punto = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(principal.az / 45) % 8];
+    const { x, y } = enRadar(principal);
+    $('#sat').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    $('#sat').style.opacity = 1;
+    $('#sat text').textContent = principal.nombre;
+    $('#d-dist').textContent = Math.round(principal.dist).toLocaleString('es-CO') + ' km';
+    $('#d-elev').textContent = Math.round(e) + '°';
+    $('#d-dir').textContent = punto + ' ' + Math.round(principal.az) + '°';
+    texto = `${principal.nombre} · ${barras} de 4 barras`;
+    aviso = real
+      ? `Hay ${otros.length + 1} satélite(s) Iridium NEXT sobre tu horizonte. Las posiciones son reales; los mensajes de esta app igual viajan por internet.`
+      : `Visible ${Math.ceil(PASE - ((Date.now() - inicio) / 1000) % (PASE + ESPERA))} s más (simulación).`;
+  } else {
+    $('#sat').style.opacity = 0;
+    ['#d-dist', '#d-elev', '#d-dir'].forEach(s => $(s).textContent = '—');
+    texto = real ? 'Sin satélite sobre el horizonte' : `Sin satélite · próximo en ${falta} s`;
+    aviso = real ? 'Ningún satélite Iridium NEXT está sobre tu horizonte ahora mismo.' : `Sin conexión. El siguiente pase empieza en ${falta} s.`;
+  }
+
+  /* radar: los demás satélites como puntos, y la lista de abajo */
+  const g = $('#cielo'); g.replaceChildren();
+  for (const o of otros) {
+    const { x, y } = enRadar(o);
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', 4);
+    c.setAttribute('fill', '#cfc8f5'); c.setAttribute('opacity', '.85');
+    g.append(c);
+  }
+  const lst = $('#otros-sats'); lst.replaceChildren();
+  otros.slice(0, 4).forEach(o => {
+    const f = el('div', 'sat'); f.append(document.createElement('i'), o.nombre,
+      el('span', null, Math.round(o.dist).toLocaleString('es-CO') + ' km · ' + Math.round(o.elev) + '°'));
+    lst.append(f);
+  });
+  if (!otros.length) lst.append(el('div', 'sat', real ? 'Ninguno más por ahora' : 'Solo hay un satélite simulado'));
+  $('#ruta').style.display = real ? 'none' : '';
+  $('#fuente').textContent = real
+    ? `Satélites reales · ubicación ${ubicacion === 'tuya' ? 'tuya' : 'aproximada'}`
+    : 'Simulación (sin datos de órbitas)';
+
+  if (enCola) { texto += ` · ${enCola} en cola`; aviso += ` ${enCola} mensaje(s) esperando para enviarse.`; }
+  document.querySelectorAll('[data-estado]').forEach(n => n.textContent = texto);
+  document.querySelectorAll('[data-barras]').forEach(b =>
+    b.querySelectorAll('i').forEach((i, k) => i.classList.toggle('off', k >= barras)));
+  aviso += dentro ? ' Servidor conectado.' : ' Sin servidor.';
+  $('#aviso').textContent = aviso;
+  if (visible && (!antes || enCola)) vaciarCola();
+}
+
+$('#login-nombre').value = leer('nombre') || '';
+$('#login-error').textContent = 'Conectando con el servidor…';
+pintarLista();
+conectar();
+cargarSatelites();
+setInterval(cargarSatelites, 3 * 60 * 60 * 1000);
+tick();
+setInterval(tick, 500);
+</script>
+</body>
+</html>
