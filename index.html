@@ -109,7 +109,7 @@
   .eje { stroke: rgba(255,255,255,.12); }
   .punto { fill: #cfc8f5; font-size: 11px; text-anchor: middle; }
   .recorrido { fill: none; stroke: var(--senal); stroke-width: 2; stroke-dasharray: 2 7; opacity: .55; stroke-linecap: round; }
-  #sat { transition: opacity .4s; }
+  #sat { transition: transform .5s linear, opacity .4s; }
   .pulso { fill: var(--senal); transform-box: fill-box; transform-origin: center; animation: pulso 2.4s ease-out infinite; }
   @keyframes pulso { from { transform: scale(1); opacity: .6; } to { transform: scale(3.2); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .pulso { animation: none; opacity: .3; } }
@@ -208,6 +208,38 @@
   .btn-sonido { position: absolute; z-index: 2; right: 54px; bottom: 12px; padding: 6px 12px; border-radius: 16px;
     font-size: .78rem; background: rgba(255,255,255,.22); color: #fff; backdrop-filter: blur(4px); }
   .con-portada .btn-portada { background: rgba(255,255,255,.22); color: #fff; backdrop-filter: blur(4px); }
+  /* ---------- MOVIMIENTO ---------- */
+  :root { --dur: .4s; --curva: cubic-bezier(.22,1,.36,1); --rebote: cubic-bezier(.34,1.56,.64,1); }
+  :root[data-mov="rapido"] { --dur: .18s; }
+  :root[data-mov="ninguno"] { --dur: 0s; }
+  :root[data-mov="ninguno"] *, :root[data-mov="ninguno"] *::before, :root[data-mov="ninguno"] *::after {
+    animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+  :root[data-mov="ninguno"] .pulso { opacity: .3; }
+
+  @keyframes entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes entrarLado { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+  @keyframes aparece { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
+  @keyframes fundir { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes subir { from { opacity: 0; transform: translateY(24px) scale(.95); } to { opacity: 1; transform: none; } }
+
+  .vista.on { animation: entrar var(--dur) var(--curva) both; }
+  @media (max-width: 799px) { .vista.on { animation-name: entrarLado; } }
+  .fila-m.entra { animation: aparece var(--dur) var(--rebote) both; }
+  .fila-m.env.entra { transform-origin: right bottom; }
+  .fila-m.rec.entra { transform-origin: left bottom; }
+  .capa.on { animation: fundir var(--dur) ease both; }
+  .capa.on .tarjeta { animation: subir var(--dur) var(--rebote) both; }
+  #visor.on img { animation: subir var(--dur) var(--rebote) both; }
+  .tarjeta { max-height: 92vh; overflow-y: auto; }
+
+  button { transition: transform var(--dur) var(--rebote), background-color var(--dur) var(--curva), opacity var(--dur) var(--curva); }
+  button:active { transform: scale(.94); }
+  .item { transition: background-color var(--dur) var(--curva), transform var(--dur) var(--rebote); }
+  .item:active { transform: scale(.985); }
+  .tab span { transition: background-color var(--dur) var(--curva), color var(--dur) var(--curva); }
+  .chip { transition: background-color var(--dur) var(--curva), color var(--dur) var(--curva); }
+  .chips-mov { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+  .sub3 { margin-top: 14px !important; font-size: 1rem !important; }
 </style>
 </head>
 <body>
@@ -231,7 +263,7 @@
       <div class="fila-titulo"><h2>Chats</h2><button class="amigo-btn" id="btn-amigo">+ Amigo</button></div>
       <div class="yo"><button class="av mini" id="mi-foto" title="Cambiar mi foto" aria-label="Cambiar mi foto"></button><span id="yo"></span></div>
       <button class="btn-sonido" id="btn-sonido" hidden>Sonido apagado</button>
-      <button class="btn-portada" id="btn-portada" aria-label="Cambiar la portada" title="Cambiar la portada"><svg class="ic"><use href="#i-imagen"/></svg></button>
+      <button class="btn-portada" id="btn-portada" aria-label="Personalizar" title="Personalizar: portada y movimiento"><svg class="ic"><use href="#i-imagen"/></svg></button>
       <div class="estado-chip"><span class="barras" data-barras><i></i><i></i><i></i><i></i></span><span data-estado></span></div>
     </div>
     <label class="buscar"><svg class="ic"><use href="#i-buscar"/></svg><input id="buscar" placeholder="Buscar chats o personas"></label>
@@ -345,10 +377,16 @@
 
   <div class="capa" id="panel-portada">
     <div class="tarjeta">
-      <h3>Portada</h3>
+      <h3>Personalizar</h3>
       <p>Pon una foto o un video (con sonido) arriba de tu lista de chats. Se guarda solo en este dispositivo y no se envía a nadie.</p>
       <div class="botones izq"><button class="sec" id="pt-elegir">Elegir foto o video</button></div>
       <div class="error" id="portada-error"></div>
+      <h3 class="sub3">Movimiento</h3>
+      <div class="chips-mov" id="chips-mov">
+        <button class="chip" data-mov="fluido">Fluido</button>
+        <button class="chip" data-mov="rapido">Rápido</button>
+        <button class="chip" data-mov="ninguno">Sin animaciones</button>
+      </div>
       <div class="botones"><button class="sec" id="pt-quitar">Quitar portada</button><button class="pri" id="pt-cerrar">Cerrar</button></div>
     </div>
   </div>
@@ -492,6 +530,7 @@ $('#atras').onclick = () => { actual = null; $('#v-conv').classList.remove('abie
 function pintarLista() {
   const q = $('#buscar').value.trim().toLowerCase();
   const lista = $('#lista');
+  const antes = new Map([...lista.children].filter(n => n.dataset.id).map(n => [n.dataset.id, n.getBoundingClientRect().top]));
   lista.replaceChildren();
   const orden = [...CHATS].sort((a, b) => b.ult - a.ult);
   const visibles = orden.filter(c => c.nombre.toLowerCase().includes(q) && (filtro === 'todos' || c.nuevos > 0));
@@ -518,8 +557,18 @@ function pintarLista() {
     if (c.nuevos) f2.append(el('span', 'bd', c.nuevos));
     dt.append(f1, f2);
     item.append(av, dt);
+    item.dataset.id = c.id;
     item.onclick = () => abrir(c);
     lista.append(item);
+  }
+  if (durMs() > 0 && antes.size) {                    // cada chat se desliza desde donde estaba; los nuevos aparecen
+    for (const item of lista.children) {
+      if (!item.animate || !item.dataset.id) continue;
+      const t0 = antes.get(item.dataset.id);
+      if (t0 == null) { item.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: durMs(), easing: CURVA }); continue; }
+      const dy = t0 - item.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) item.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: durMs(), easing: CURVA });
+    }
   }
 }
 $('#buscar').oninput = pintarLista;
@@ -534,12 +583,13 @@ function abrir(c) {
   actual = c; c.nuevos = 0;
   pintarAv($('#cab-av'), c.ini, c.color, c.foto);
   $('#cab-nombre').textContent = c.nombre;
-  guardar(); actualizarCuenta(); pintarLista(); pintarMsgs();
+  pintadoChat = null; guardar(); actualizarCuenta(); pintarLista(); pintarMsgs();
   $('#v-conv').classList.add('abierto'); mostrar('conv'); $('#texto').focus();
 }
 function pintarMsgs() {
   if (!actual) return;
   const cont = $('#msgs');
+  const cambio = actual !== pintadoChat, desde = cambio ? actual.msgs.length : pintadoN;
   cont.replaceChildren(el('div', 'dia', actual.msgs.length ? 'Hoy' : 'Escribe tu primer mensaje'));
   const miFoto = leer(llaveFoto());
   actual.msgs.forEach((m, i) => {
@@ -552,14 +602,19 @@ function pintarMsgs() {
     const aviso = m.e === 'cola' || m.e === 'fallo';
     b.append(el('span', 'info' + (aviso ? ' cola' : ''), m.de === 'env' ? m.h + ' ' + marca(m.e) : m.h));
     const sig = actual.msgs[i + 1];                // la foto solo se ve en el último mensaje de cada racha
-    const fila = el('div', 'fila-m ' + m.de);
+    const fila = el('div', 'fila-m ' + m.de + (i >= desde ? ' entra' : ''));
     const av = el('div', 'av chico' + (sig && sig.de === m.de ? ' oculto' : ''));
     if (m.de === 'env') pintarAv(av, NOMBRE ? NOMBRE[0].toUpperCase() : '?', '#7c3aed', miFoto);
     else pintarAv(av, actual.ini, actual.color, actual.foto);
     fila.append(av, b);
     cont.append(fila);
   });
-  cont.scrollTop = cont.scrollHeight;
+  pintadoChat = actual; pintadoN = actual.msgs.length;
+  if (cont.scrollTo) cont.scrollTo({ top: cont.scrollHeight, behavior: !cambio && durMs() > 0 ? 'smooth' : 'auto' });
+  else cont.scrollTop = cont.scrollHeight;
+  if (cambio && durMs() > 0 && cont.animate) {        // al cambiar de chat, la conversación entra suave
+    cont.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: durMs(), easing: CURVA });
+  }
 }
 function repintar() { pintarLista(); pintarMsgs(); guardar(); }
 
@@ -803,6 +858,23 @@ $('#archivo-portada').onchange = async e => {
   } catch (x) { msg.textContent = x.message || 'No se pudo guardar.'; }
 };
 
+/* ============ MOVIMIENTO: animaciones suaves y personalizables ============ */
+/* Los tiempos de DUR deben coincidir con --dur en el CSS (:root[data-mov=...]) */
+const MOV = ['fluido', 'rapido', 'ninguno'];
+const DUR = { fluido: 400, rapido: 180, ninguno: 0 };
+const durMs = () => DUR[document.documentElement.dataset.mov] ?? 400;
+const CURVA = 'cubic-bezier(.22,1,.36,1)';        // sale rápido y frena despacio (sin tirones)
+let pintadoChat = null, pintadoN = 0;              // para animar solo los mensajes nuevos
+
+function aplicarMov(m) {
+  if (!MOV.includes(m)) m = 'fluido';
+  document.documentElement.dataset.mov = m;
+  document.querySelectorAll('#chips-mov .chip').forEach(c => c.classList.toggle('on', c.dataset.mov === m));
+}
+document.querySelectorAll('#chips-mov .chip').forEach(c => c.onclick = () => { poner('movimiento', c.dataset.mov); aplicarMov(c.dataset.mov); });
+/* Si tu sistema pide "reducir movimiento", arranca sin animaciones (puedes cambiarlo aquí) */
+aplicarMov(leer('movimiento') || ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'ninguno' : 'fluido'));
+
 /* ============ AMIGOS ============ */
 function cerrarPanel() { $('#panel').classList.remove('on'); $('#amigo-nombre').value = ''; $('#amigo-error').textContent = ''; }
 $('#btn-amigo').onclick = () => { $('#panel').classList.add('on'); $('#amigo-nombre').focus(); };
@@ -970,8 +1042,11 @@ function tick() {
     barras = e > 40 ? 4 : e > 25 ? 3 : e > 10 ? 2 : 1;
     const punto = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(principal.az / 45) % 8];
     const { x, y } = enRadar(principal);
-    $('#sat').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-    $('#sat').style.opacity = 1;
+    const sat = $('#sat'), salto = !sat.dataset.listo || sat.dataset.nombre !== principal.nombre;
+    if (salto) sat.style.transition = 'none';          // la primera vez (o si cambia de satélite) aparece sin viajar
+    sat.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    if (salto) { sat.getBoundingClientRect(); sat.style.transition = ''; sat.dataset.listo = '1'; sat.dataset.nombre = principal.nombre; }
+    sat.style.opacity = 1;
     $('#sat text').textContent = principal.nombre;
     $('#d-dist').textContent = Math.round(principal.dist).toLocaleString('es-CO') + ' km';
     $('#d-elev').textContent = Math.round(e) + '°';
@@ -981,7 +1056,7 @@ function tick() {
       ? `Hay ${otros.length + 1} satélite(s) Iridium NEXT sobre tu horizonte. Las posiciones son reales; los mensajes de esta app igual viajan por internet.`
       : `Visible ${Math.ceil(PASE - ((Date.now() - inicio) / 1000) % (PASE + ESPERA))} s más (simulación).`;
   } else {
-    $('#sat').style.opacity = 0;
+    $('#sat').style.opacity = 0; $('#sat').dataset.listo = '';
     ['#d-dist', '#d-elev', '#d-dir'].forEach(s => $(s).textContent = '—');
     texto = real ? 'Sin satélite sobre el horizonte' : `Sin satélite · próximo en ${falta} s`;
     aviso = real ? 'Ningún satélite Iridium NEXT está sobre tu horizonte ahora mismo.' : `Sin conexión. El siguiente pase empieza en ${falta} s.`;
