@@ -182,6 +182,18 @@
   .peso { display: block; margin-bottom: 4px; font-size: .68rem; opacity: .75; }
   #visor { cursor: zoom-out; }
   #visor img { max-width: 92%; max-height: 86%; border-radius: 12px; background: white; }
+  .fila-m { display: flex; align-items: flex-end; gap: 8px; max-width: 86%; }
+  .fila-m.rec { align-self: flex-start; }
+  .fila-m.env { align-self: flex-end; flex-direction: row-reverse; }
+  .fila-m .m { max-width: 100%; }
+  .av.chico { flex: none; width: 28px; height: 28px; font-size: .75rem; }
+  .av.oculto { visibility: hidden; }
+  .botones.izq { justify-content: flex-start; flex-wrap: wrap; margin-bottom: 8px; }
+  .avatares { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 4px 0 14px; }
+  .avatares button { aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; background-size: cover; background-position: center; }
+  .avatares button:hover { border-color: #8b3df0; }
+  #video { display: block; width: 100%; max-height: 50vh; margin-bottom: 12px; border-radius: 14px; background: #000; object-fit: cover; }
+  @media (min-width: 800px) { .fila-m { max-width: 65%; } }
 </style>
 </head>
 <body>
@@ -193,6 +205,7 @@
   <symbol id="i-atras" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></symbol>
   <symbol id="i-foto" viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-imagen" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4 4 3 3-2 4 3"/></symbol>
 </svg>
 
 <div class="tel" id="tel">
@@ -229,7 +242,8 @@
     </div>
     <div class="msgs" id="msgs"></div>
     <div class="entrada">
-      <button class="adj" id="btn-foto" aria-label="Enviar foto"><svg class="ic"><use href="#i-foto"/></svg></button>
+      <button class="adj" id="btn-foto" aria-label="Enviar una imagen"><svg class="ic"><use href="#i-imagen"/></svg></button>
+      <button class="adj" id="btn-camara" aria-label="Tomar una foto"><svg class="ic"><use href="#i-foto"/></svg></button>
       <input id="texto" placeholder="Escribe un mensaje" autocomplete="off" maxlength="160">
       <span class="cuenta" id="cuenta"></span>
       <button class="enviar" id="enviar" aria-label="Enviar"><svg class="ic"><use href="#i-enviar"/></svg></button>
@@ -294,6 +308,24 @@
     </div>
   </div>
 
+  <div class="capa" id="panel-foto">
+    <div class="tarjeta">
+      <h3>Mi foto de perfil</h3>
+      <div class="botones izq"><button class="sec" id="pf-archivo">Elegir de mis archivos</button><button class="sec" id="pf-camara">Tomar foto</button></div>
+      <p>O elige un avatar:</p>
+      <div class="avatares" id="avatares"></div>
+      <div class="botones"><button class="sec" id="pf-quitar">Quitar foto</button><button class="pri" id="pf-cerrar">Cerrar</button></div>
+    </div>
+  </div>
+
+  <div class="capa" id="camara">
+    <div class="tarjeta">
+      <h3>Cámara</h3>
+      <video id="video" autoplay playsinline muted></video>
+      <div class="botones"><button class="sec" id="camara-cancelar">Cancelar</button><button class="pri" id="camara-capturar">Capturar</button></div>
+    </div>
+  </div>
+
   <input type="file" id="archivo-foto" accept="image/*" hidden>
   <div class="capa" id="visor"><img id="visor-img" alt="Foto ampliada"></div>
 
@@ -333,31 +365,48 @@ function pintarAv(nodo, ini, color, foto) {
   else { nodo.textContent = ini; nodo.style.backgroundImage = ''; nodo.classList.remove('conFoto'); }
 }
 
-/* Reduce una imagen: la achica, la comprime en JPEG y repite hasta que pese menos de maxChars */
+/* Comprime lo que le des (imagen o video): la achica, la pasa a JPEG y repite hasta que pese menos de maxChars */
+function comprimir(fuente, ancho, alto, lado, recortar, maxChars) {
+  let sx = 0, sy = 0, sw = ancho, sh = alto;
+  if (recortar) { const m = Math.min(sw, sh); sx = (sw - m) / 2; sy = (sh - m) / 2; sw = sh = m; }   // cuadrada, centrada
+  let lad = lado, q = 0.6;
+  for (let i = 0; i < 8; i++) {
+    const esc = Math.min(1, lad / Math.max(sw, sh));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * esc)); c.height = Math.max(1, Math.round(sh * esc));
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);     // fondo blanco (PNG con transparencia)
+    cx.drawImage(fuente, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const d = c.toDataURL('image/jpeg', q);
+    if (d.length <= maxChars) return d;
+    q = Math.max(0.3, q - 0.1); lad = Math.round(lad * 0.85);
+  }
+  throw new Error('es demasiado pesada');
+}
 function reducir(archivo, lado, recortar, maxChars) {
   return new Promise((ok, mal) => {
     const url = URL.createObjectURL(archivo), img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
-      let sx = 0, sy = 0, sw = img.width, sh = img.height;
-      if (recortar) { const m = Math.min(sw, sh); sx = (sw - m) / 2; sy = (sh - m) / 2; sw = sh = m; }   // cuadrada, centrada
-      let lad = lado, q = 0.6;
-      for (let i = 0; i < 8; i++) {
-        const esc = Math.min(1, lad / Math.max(sw, sh));
-        const c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(sw * esc)); c.height = Math.max(1, Math.round(sh * esc));
-        const cx = c.getContext('2d');
-        cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);     // fondo blanco (PNG con transparencia)
-        cx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-        const d = c.toDataURL('image/jpeg', q);
-        if (d.length <= maxChars) return ok(d);
-        q = Math.max(0.3, q - 0.1); lad = Math.round(lad * 0.85);
-      }
-      mal(new Error('es demasiado pesada'));
+      try { ok(comprimir(img, img.width, img.height, lado, recortar, maxChars)); } catch (e) { mal(e); }
     };
     img.onerror = () => mal(new Error('no se pudo leer'));
     img.src = url;
   });
+}
+
+/* Avatares ya listos: un emoji sobre un fondo de color, convertido en una foto pequeña */
+const AVATARES = ['🛰️', '🚀', '🌙', '⭐', '🌎', '⛰️', '🦊', '🐧', '🌲', '🔥', '☀️', '🌈'];
+function avatarEmoji(emo, i, calidad) {
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 96, 96);
+  g.addColorStop(0, COLORES[i % COLORES.length]); g.addColorStop(1, COLORES[(i + 3) % COLORES.length]);
+  x.fillStyle = g; x.fillRect(0, 0, 96, 96);
+  x.font = '52px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(emo, 48, 52);
+  return c.toDataURL('image/jpeg', calidad);
 }
 
 
@@ -464,7 +513,8 @@ function pintarMsgs() {
   if (!actual) return;
   const cont = $('#msgs');
   cont.replaceChildren(el('div', 'dia', actual.msgs.length ? 'Hoy' : 'Escribe tu primer mensaje'));
-  for (const m of actual.msgs) {
+  const miFoto = leer(llaveFoto());
+  actual.msgs.forEach((m, i) => {
     const b = el('div', 'm ' + m.de);
     if (esFoto(m.img)) {
       const im = el('img', 'foto-msg'); im.src = m.img; im.alt = 'Foto enviada'; im.onclick = () => abrirVisor(m.img);
@@ -473,8 +523,14 @@ function pintarMsgs() {
     if (m.t) b.append(m.t);
     const aviso = m.e === 'cola' || m.e === 'fallo';
     b.append(el('span', 'info' + (aviso ? ' cola' : ''), m.de === 'env' ? m.h + ' ' + marca(m.e) : m.h));
-    cont.append(b);
-  }
+    const sig = actual.msgs[i + 1];                // la foto solo se ve en el último mensaje de cada racha
+    const fila = el('div', 'fila-m ' + m.de);
+    const av = el('div', 'av chico' + (sig && sig.de === m.de ? ' oculto' : ''));
+    if (m.de === 'env') pintarAv(av, NOMBRE ? NOMBRE[0].toUpperCase() : '?', '#7c3aed', miFoto);
+    else pintarAv(av, actual.ini, actual.color, actual.foto);
+    fila.append(av, b);
+    cont.append(fila);
+  });
   cont.scrollTop = cont.scrollHeight;
 }
 function repintar() { pintarLista(); pintarMsgs(); guardar(); }
@@ -535,23 +591,82 @@ function pedirFotos(nombres) {
 function abrirVisor(src) { $('#visor-img').src = src; $('#visor').classList.add('on'); }
 $('#visor').onclick = () => $('#visor').classList.remove('on');
 
-let modoFoto = null;
-$('#mi-foto').onclick = () => { modoFoto = 'perfil'; $('#archivo-foto').click(); };
-$('#btn-foto').onclick = () => { if (actual) { modoFoto = 'chat'; $('#archivo-foto').click(); } };
+let modoFoto = null, flujo = null, modoCamara = null;
+
+/* Una foto ya lista: va a mi perfil o sale en la conversación abierta */
+function usarFoto(modo, d) {
+  if (modo === 'perfil') {
+    poner(llaveFoto(), d); pintarMini(); if (actual) pintarMsgs();
+    if (enLinea()) ws.send(JSON.stringify({ tipo: 'perfil', foto: d }));
+  } else if (actual) {
+    encolar($('#texto').value.trim(), d);                          // lo escrito en la caja va como pie de foto
+  }
+}
+
+/* --- desde un archivo --- */
+function elegirArchivo(modo) { modoFoto = modo; $('#archivo-foto').click(); }
+$('#btn-foto').onclick = () => { if (actual) elegirArchivo('chat'); };
 $('#archivo-foto').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   const modo = modoFoto; modoFoto = null;
   if (!f || !modo) return;
   try {
-    if (modo === 'perfil') {
-      const d = await reducir(f, 96, true, 14000);                  // 96 px, cuadrada, ~3-6 KB
-      poner(llaveFoto(), d); pintarMini();
-      if (enLinea()) ws.send(JSON.stringify({ tipo: 'perfil', foto: d }));
-    } else if (actual) {
-      const d = await reducir(f, 200, false, 24000);                // máx. 200 px, ~5-15 KB
-      encolar($('#texto').value.trim(), d);                         // lo escrito en la caja va como pie de foto
-    }
+    usarFoto(modo, modo === 'perfil' ? await reducir(f, 96, true, 14000) : await reducir(f, 200, false, 24000));
   } catch (err) { alert('No se pudo usar esa imagen: ' + err.message + '.'); }
+};
+
+/* --- con la cámara --- */
+async function abrirCamara(modo) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert('Este navegador no permite usar la cámara aquí.'); return;
+  }
+  try {
+    flujo = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: modo === 'perfil' ? 'user' : 'environment' } } });
+    modoCamara = modo;
+    $('#video').srcObject = flujo;
+    $('#camara').classList.add('on');
+  } catch (e) { alert('No se pudo abrir la cámara. Revisa que le hayas dado permiso al navegador.'); }
+}
+function cerrarCamara() {
+  if (flujo) flujo.getTracks().forEach(t => t.stop());
+  flujo = null; $('#video').srcObject = null; $('#camara').classList.remove('on');
+}
+$('#btn-camara').onclick = () => { if (actual) abrirCamara('chat'); };
+$('#camara-cancelar').onclick = cerrarCamara;
+$('#camara-capturar').onclick = () => {
+  const v = $('#video');
+  if (!v.videoWidth) return;                                       // la cámara aún no arranca
+  const modo = modoCamara;
+  try {
+    const d = modo === 'perfil' ? comprimir(v, v.videoWidth, v.videoHeight, 96, true, 14000)
+                                : comprimir(v, v.videoWidth, v.videoHeight, 200, false, 24000);
+    cerrarCamara(); usarFoto(modo, d);
+  } catch (err) { alert('No se pudo usar la foto: ' + err.message + '.'); }
+};
+
+/* --- panel "Mi foto de perfil" --- */
+const cerrarPanelFoto = () => $('#panel-foto').classList.remove('on');
+function armarAvatares() {
+  const cont = $('#avatares');
+  if (cont.childElementCount) return;
+  AVATARES.forEach((emo, i) => {
+    let d = avatarEmoji(emo, i, 0.75);
+    if (d.length > 14000) d = avatarEmoji(emo, i, 0.5);
+    const b = el('button'); b.style.backgroundImage = `url("${d}")`;
+    b.title = 'Usar este avatar'; b.setAttribute('aria-label', 'Avatar ' + (i + 1));
+    b.onclick = () => { usarFoto('perfil', d); cerrarPanelFoto(); };
+    cont.append(b);
+  });
+}
+$('#mi-foto').onclick = () => { armarAvatares(); $('#panel-foto').classList.add('on'); };
+$('#pf-cerrar').onclick = cerrarPanelFoto;
+$('#pf-archivo').onclick = () => { cerrarPanelFoto(); elegirArchivo('perfil'); };
+$('#pf-camara').onclick = () => { cerrarPanelFoto(); abrirCamara('perfil'); };
+$('#pf-quitar').onclick = () => {
+  quitar(llaveFoto()); pintarMini(); if (actual) pintarMsgs();
+  if (enLinea()) ws.send(JSON.stringify({ tipo: 'perfil', foto: '' }));
+  cerrarPanelFoto();
 };
 
 /* ============ AMIGOS ============ */
