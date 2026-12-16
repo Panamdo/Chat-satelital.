@@ -194,6 +194,20 @@
   .avatares button:hover { border-color: #8b3df0; }
   #video { display: block; width: 100%; max-height: 50vh; margin-bottom: 12px; border-radius: 14px; background: #000; object-fit: cover; }
   @media (min-width: 800px) { .fila-m { max-width: 65%; } }
+  .titulo { position: relative; }
+  .titulo > .fila-titulo, .titulo > .yo, .titulo > .estado-chip { position: relative; z-index: 1; }
+  .portada-fondo { position: absolute; inset: 0; z-index: 0; display: none; overflow: hidden; background: #14143f; }
+  .portada-fondo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(20,20,63,.2), rgba(20,20,63,.8)); }
+  .portada-fondo img, .portada-fondo video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .titulo.con-portada { min-height: 180px; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 12px; color: #fff; }
+  .con-portada .portada-fondo { display: block; }
+  .con-portada .yo, .con-portada .estado-chip { color: #ece9ff; }
+  .btn-portada { position: absolute; z-index: 2; right: 12px; bottom: 8px; width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--bruma); color: var(--suave); }
+  .btn-portada .ic { width: 18px; height: 18px; }
+  .btn-sonido { position: absolute; z-index: 2; right: 54px; bottom: 12px; padding: 6px 12px; border-radius: 16px;
+    font-size: .78rem; background: rgba(255,255,255,.22); color: #fff; backdrop-filter: blur(4px); }
+  .con-portada .btn-portada { background: rgba(255,255,255,.22); color: #fff; backdrop-filter: blur(4px); }
 </style>
 </head>
 <body>
@@ -212,9 +226,12 @@
 
   <!-- VISTA 1: lista de chats -->
   <section class="vista on" id="v-chats">
-    <div class="titulo">
+    <div class="titulo" id="cabecera">
+      <div class="portada-fondo" id="portada-fondo"></div>
       <div class="fila-titulo"><h2>Chats</h2><button class="amigo-btn" id="btn-amigo">+ Amigo</button></div>
       <div class="yo"><button class="av mini" id="mi-foto" title="Cambiar mi foto" aria-label="Cambiar mi foto"></button><span id="yo"></span></div>
+      <button class="btn-sonido" id="btn-sonido" hidden>Sonido apagado</button>
+      <button class="btn-portada" id="btn-portada" aria-label="Cambiar la portada" title="Cambiar la portada"><svg class="ic"><use href="#i-imagen"/></svg></button>
       <div class="estado-chip"><span class="barras" data-barras><i></i><i></i><i></i><i></i></span><span data-estado></span></div>
     </div>
     <label class="buscar"><svg class="ic"><use href="#i-buscar"/></svg><input id="buscar" placeholder="Buscar chats o personas"></label>
@@ -326,6 +343,16 @@
     </div>
   </div>
 
+  <div class="capa" id="panel-portada">
+    <div class="tarjeta">
+      <h3>Portada</h3>
+      <p>Pon una foto o un video (con sonido) arriba de tu lista de chats. Se guarda solo en este dispositivo y no se envía a nadie.</p>
+      <div class="botones izq"><button class="sec" id="pt-elegir">Elegir foto o video</button></div>
+      <div class="error" id="portada-error"></div>
+      <div class="botones"><button class="sec" id="pt-quitar">Quitar portada</button><button class="pri" id="pt-cerrar">Cerrar</button></div>
+    </div>
+  </div>
+  <input type="file" id="archivo-portada" accept="image/*,video/*" hidden>
   <input type="file" id="archivo-foto" accept="image/*" hidden>
   <div class="capa" id="visor"><img id="visor-img" alt="Foto ampliada"></div>
 
@@ -456,6 +483,7 @@ function mostrar(v) {
   $('#tel').classList.toggle('en-senal', v === 'senal');
   document.querySelectorAll('.tab').forEach(t =>
     t.classList.toggle('on', t.dataset.tab === (v === 'senal' ? 'senal' : 'chats')));
+  ajustarPortada();
 }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => mostrar(t.dataset.tab));
 $('#atras').onclick = () => { actual = null; $('#v-conv').classList.remove('abierto'); pintarLista(); mostrar('chats'); };
@@ -669,6 +697,112 @@ $('#pf-quitar').onclick = () => {
   cerrarPanelFoto();
 };
 
+/* ============ PORTADA: foto o video (con sonido) arriba de la lista de chats ============ */
+/* Se guarda solo en este dispositivo (IndexedDB) y no se envía a nadie, así que no gasta señal. */
+const MAX_VIDEO = 40 * 1024 * 1024;               // 40 MB
+let urlPortada = null, portadaDe = null;
+
+function bd() {
+  return new Promise((ok, mal) => {
+    const q = indexedDB.open('chat-satelital-portada', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('archivos');
+    q.onsuccess = () => ok(q.result);
+    q.onerror = () => mal(q.error);
+  });
+}
+async function bdPedir(modo, llave, valor) {      // modo: 'get' | 'put' | 'delete'
+  const db = await bd();
+  return new Promise((ok, mal) => {
+    const tx = db.transaction('archivos', modo === 'get' ? 'readonly' : 'readwrite');
+    const st = tx.objectStore('archivos');
+    const q = modo === 'get' ? st.get(llave) : modo === 'put' ? st.put(valor, llave) : st.delete(llave);
+    q.onsuccess = () => ok(q.result);
+    q.onerror = () => mal(q.error);
+  });
+}
+const llavePortada = () => 'portada-' + NOMBRE.toLowerCase();
+
+function mostrarPortada(reg) {
+  const fondo = $('#portada-fondo');
+  if (urlPortada) { URL.revokeObjectURL(urlPortada); urlPortada = null; }
+  fondo.replaceChildren();
+  $('#btn-sonido').hidden = true;
+  $('#cabecera').classList.toggle('con-portada', !!reg);
+  if (!reg) return;
+  urlPortada = URL.createObjectURL(reg.blob);
+  if (reg.tipo === 'video') {
+    const v = document.createElement('video');
+    v.src = urlPortada; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;   // los navegadores solo dejan arrancar sin sonido
+    fondo.append(v); v.play().catch(() => {});
+    $('#btn-sonido').hidden = false; $('#btn-sonido').textContent = 'Sonido apagado';
+  } else {
+    const i = document.createElement('img'); i.src = urlPortada; i.alt = ''; fondo.append(i);
+  }
+}
+async function cargarPortada() {
+  if (!NOMBRE) return;
+  try { mostrarPortada(await bdPedir('get', llavePortada())); } catch (e) { mostrarPortada(null); }
+}
+/* Si la lista de chats no se ve (por ejemplo, estás dentro de una conversación en el celular), el video se pausa */
+function ajustarPortada() {
+  const v = $('#portada-fondo video');
+  if (!v) return;
+  if ($('#cabecera').offsetParent !== null) v.play().catch(() => {}); else v.pause();
+}
+
+/* Foto: se reduce a 1280 px como máximo. Si ya es pequeña, se deja tal cual (así un GIF animado sigue animado). */
+function imagenGrande(archivo) {
+  return new Promise((ok, mal) => {
+    const url = URL.createObjectURL(archivo), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const esc = Math.min(1, 1280 / Math.max(img.width, img.height));
+      if (esc === 1 && archivo.size <= 600 * 1024) return ok(archivo);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
+      const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+      cx.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? ok(b) : mal(new Error('No se pudo procesar la imagen.')), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => mal(new Error('No se pudo leer la imagen.'));
+    img.src = url;
+  });
+}
+
+$('#btn-portada').onclick = () => { $('#portada-error').textContent = ''; $('#panel-portada').classList.add('on'); };
+$('#pt-cerrar').onclick = () => $('#panel-portada').classList.remove('on');
+$('#pt-elegir').onclick = () => $('#archivo-portada').click();
+$('#pt-quitar').onclick = async () => {
+  try { if (NOMBRE) await bdPedir('delete', llavePortada()); } catch (e) {}
+  mostrarPortada(null); $('#panel-portada').classList.remove('on');
+};
+$('#btn-sonido').onclick = () => {
+  const v = $('#portada-fondo video');
+  if (!v) return;
+  v.muted = !v.muted;
+  if (!v.muted) v.play().catch(() => {});
+  $('#btn-sonido').textContent = v.muted ? 'Sonido apagado' : 'Sonido encendido';
+};
+$('#archivo-portada').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  const msg = $('#portada-error');
+  if (!f) return;
+  if (!NOMBRE) { msg.textContent = 'Primero entra con tu nombre de usuario.'; return; }
+  msg.textContent = 'Procesando…';
+  try {
+    let reg;
+    if (f.type.startsWith('video/')) {
+      if (f.size > MAX_VIDEO) throw new Error('Ese video pesa ' + Math.round(f.size / 1048576) + ' MB y el máximo es 40 MB.');
+      reg = { tipo: 'video', blob: f };
+    } else if (f.type.startsWith('image/')) {
+      reg = { tipo: 'imagen', blob: await imagenGrande(f) };
+    } else throw new Error('Elige una foto o un video.');
+    await bdPedir('put', llavePortada(), reg);
+    mostrarPortada(reg); ajustarPortada();
+    msg.textContent = ''; $('#panel-portada').classList.remove('on');
+  } catch (x) { msg.textContent = x.message || 'No se pudo guardar.'; }
+};
+
 /* ============ AMIGOS ============ */
 function cerrarPanel() { $('#panel').classList.remove('on'); $('#amigo-nombre').value = ''; $('#amigo-error').textContent = ''; }
 $('#btn-amigo').onclick = () => { $('#panel').classList.add('on'); $('#amigo-nombre').focus(); };
@@ -712,6 +846,7 @@ function conectar() {
       $('#yo').textContent = 'Conectado como ' + NOMBRE;
       $('#login').classList.remove('on');
       pintarMini();
+      if (portadaDe !== NOMBRE) { portadaDe = NOMBRE; cargarPortada(); }
       const mia = leer(llaveFoto());                // si el servidor se reinició, vuelve a subir mi foto
       if (mia) ws.send(JSON.stringify({ tipo: 'perfil', foto: mia }));
       pedirFotos();
