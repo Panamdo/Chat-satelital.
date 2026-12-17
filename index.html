@@ -4,15 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat satelital</title>
+<meta name="author" content="">
+<link rel="icon" id="icono" href="data:,">
 <style>
   /* ---------- COLORES (cámbialos para probar) ---------- */
   :root {
     --papel: white; --recibido: white; --borde: #eceaf8; --borde2: #d9d5ee; --puntos: #ddd8f3; --barras-off: #e4def5;
     --aviso-bg: #fff1d6; --aviso-tx: #8a5a00; --ambar: #b87500; --error: #b3261e; --fondo1: #e3e1fb; --fondo2: #f7f6fd;
-    --c1: #3a3fd8; --c2: #8b3df0; --c3: #d93fc0;           /* colores del tema (se cambian en Personalizar) */
+    --c1: #3a3fd8; --c2: #8b3df0; --c3: #d93fc0; --k1: #3a3fd8; --k2: #8b3df0;           /* colores del tema (se cambian en Personalizar) */
     --acento-fondo: color-mix(in srgb, var(--c2) 16%, white);
-    --acento-texto: color-mix(in srgb, var(--c1) 70%, #14143f);
-    --degradado: linear-gradient(135deg, var(--c1), var(--c2));
+    --acento-texto: color-mix(in srgb, var(--k1) 70%, #14143f);
+    --degradado: linear-gradient(135deg, var(--k1), var(--k2));
     --tinta: #14143f;
     --suave: #6b6e8f;
     --bruma: #f3f2fb;
@@ -65,7 +67,7 @@
   .nuevo .hr { color: var(--acento-texto); font-weight: 600; }
   .pv { font-size: .86rem; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pv em { font-style: normal; color: var(--ambar); font-weight: 600; }
-  .pv i { font-style: normal; color: var(--c1); }
+  .pv i { font-style: normal; color: var(--k1); }
   .bd { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid;
     place-items: center; color: white; font-size: .72rem; background: var(--degradado); }
   .vacio { padding: 24px 18px; color: var(--suave); text-align: center; }
@@ -269,7 +271,7 @@
   .tarjeta .color-propio { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 4px 0 10px; font-size: .85rem; color: var(--suave); }
   .tarjeta .color-propio input { width: 40px; height: 30px; margin-left: 6px; padding: 0; border: none; background: none; vertical-align: middle; cursor: pointer; }
   /* ---------- MODO OSCURO ---------- */
-  :root[data-tema="oscuro"] {
+  :root[data-tema="oscuro"], :root[data-tema="neon"] {
     color-scheme: dark;
     --papel: #16162f; --recibido: #2a2a50; --bruma: #212142; --tinta: #eceaff; --suave: #a2a4c8;
     --borde: #2d2d55; --borde2: #3a3a66; --puntos: #2a2a4f; --barras-off: #3b3b66;
@@ -310,6 +312,37 @@
     -webkit-background-clip: text; background-clip: text; color: transparent; animation: brilloTexto 6s ease-in-out infinite alternate; }
   @keyframes brilloTexto { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
   .nota { min-height: 1.2em; margin: 6px 0 4px; font-size: .82rem; color: var(--suave); }
+  /* ---------- LOGO Y CRÉDITOS ---------- */
+  .logo { width: 72px; height: 72px; margin: 0 auto 12px; color: var(--c1);
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c1) 70%, transparent)); }
+  .logo.grande { width: 124px; height: 124px; margin-bottom: 18px; }
+  .logo svg { display: block; width: 100%; height: 100%; }
+  .creditos { margin: 14px 0 0; text-align: center; font-size: .78rem; color: var(--suave); }
+  .creditos b { color: var(--tinta); }
+  .tarjeta .logo + h3 { text-align: center; }
+  .tarjeta .logo ~ p { text-align: center; }
+
+  /* ---------- MODO NEÓN: fondo negro y bordes que brillan con tu color ---------- */
+  :root[data-tema="neon"] {
+    --papel: #04060a; --recibido: #09101a; --bruma: #0a0f16; --tinta: #e9fff6; --suave: #86a79d;
+    --borde: color-mix(in srgb, var(--c1) 40%, #04060a); --borde2: color-mix(in srgb, var(--c1) 55%, #04060a);
+    --puntos: color-mix(in srgb, var(--c1) 14%, #04060a); --barras-off: #1a2a26;
+    --fondo1: #02040a; --fondo2: #000;
+    --acento-fondo: color-mix(in srgb, var(--c1) 18%, #04060a);
+    --acento-texto: color-mix(in srgb, var(--c1) 70%, white);
+  }
+  :root[data-tema="neon"] .logo { filter: drop-shadow(0 0 8px var(--c1)) drop-shadow(0 0 22px color-mix(in srgb, var(--c1) 60%, transparent)); }
+  :root[data-tema="neon"] :is(.env, .pri, .amigo-btn, .enviar, .bd) {
+    background: color-mix(in srgb, var(--c1) 16%, #04060a); border: 1.5px solid var(--c1); color: var(--tinta);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--c1) 50%, transparent), inset 0 0 8px color-mix(in srgb, var(--c1) 20%, transparent); }
+  :root[data-tema="neon"] .rec { border: 1px solid color-mix(in srgb, var(--c1) 50%, transparent); box-shadow: 0 0 8px color-mix(in srgb, var(--c1) 22%, transparent); }
+  :root[data-tema="neon"] .tarjeta { border: 1.5px solid var(--c1);
+    box-shadow: 0 0 22px color-mix(in srgb, var(--c1) 55%, transparent), inset 0 0 14px color-mix(in srgb, var(--c1) 18%, transparent); }
+  :root[data-tema="neon"] :is(.item.activa, .chip.on, .tab.on span) { box-shadow: inset 0 0 0 1px var(--c1), 0 0 10px color-mix(in srgb, var(--c1) 35%, transparent); }
+  :root[data-tema="neon"] .titulo h2 { text-shadow: 0 0 14px color-mix(in srgb, var(--c1) 80%, transparent); }
+  :root[data-tema="neon"] .placeholder h2 { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c1) 70%, transparent)); }
+  :root[data-tema="neon"] :is(.entrada input, .buscar):focus-within, :root[data-tema="neon"] .entrada input:focus { box-shadow: 0 0 0 1.5px var(--c1), 0 0 12px color-mix(in srgb, var(--c1) 50%, transparent); outline: none; }
+  :root[data-tema="neon"] .tel { box-shadow: inset 0 0 0 1px var(--borde); }
 </style>
 </head>
 <body>
@@ -349,9 +382,10 @@
   <!-- VISTA 2: conversación -->
   <section class="vista" id="v-conv">
     <div class="placeholder">
-      <div class="logo-g"><svg class="ic"><use href="#i-senal"/></svg></div>
+      <div class="logo grande" data-logo></div>
       <h2 id="saludo">Chat satelital</h2>
       <p>Elige un chat de la lista o añade un amigo con "+ Amigo" para empezar a escribir.</p>
+      <p class="creditos">Creado por <b data-creador></b></p>
     </div>
     <div class="cab">
       <button id="atras" aria-label="Volver"><svg class="ic"><use href="#i-atras"/></svg></button>
@@ -421,11 +455,13 @@
 
   <div class="capa on" id="login">
     <div class="tarjeta">
+      <div class="logo" data-logo></div>
       <h3>Chat satelital</h3>
       <p>Elige tu nombre de usuario. Tus amigos te encontrarán con él.</p>
       <input id="login-nombre" placeholder="Tu nombre de usuario" maxlength="20" autocomplete="off">
       <div class="error" id="login-error"></div>
       <div class="botones"><button class="pri" id="login-entrar">Entrar</button></div>
+      <p class="creditos">Creado por <b data-creador></b></p>
     </div>
   </div>
 
@@ -464,6 +500,7 @@
         <button class="chip" data-apar="auto">Automática</button>
         <button class="chip" data-apar="claro">Clara</button>
         <button class="chip" data-apar="oscuro">Oscura</button>
+        <button class="chip" data-apar="neon">Neón</button>
       </div>
       <h3 class="sub3">Color</h3>
       <div class="temas" id="temas">
@@ -471,6 +508,8 @@
         <button class="tema" data-c1="#ff7a3d" data-c2="#e0308a" style="--a:#ff7a3d;--b:#e0308a" title="Atardecer" aria-label="Atardecer"></button>
         <button class="tema" data-c1="#0ea5e9" data-c2="#14b8a6" style="--a:#0ea5e9;--b:#14b8a6" title="Océano" aria-label="Océano"></button>
         <button class="tema" data-c1="#16a34a" data-c2="#0d9488" style="--a:#16a34a;--b:#0d9488" title="Bosque" aria-label="Bosque"></button>
+        <button class="tema" data-c1="#00e08a" data-c2="#00b4a6" style="--a:#00e08a;--b:#00b4a6" title="Neón verde" aria-label="Neón verde"></button>
+        <button class="tema" data-c1="#ff2bd6" data-c2="#7a5cff" style="--a:#ff2bd6;--b:#7a5cff" title="Neón rosa" aria-label="Neón rosa"></button>
       </div>
       <div class="color-propio">
         <label>Color 1<input type="color" id="color1" value="#3a3fd8"></label>
@@ -484,6 +523,7 @@
       <div class="chips-mov"><button class="chip" id="btn-combinar">Combinar los colores con mi foto de perfil</button></div>
       <div class="nota" id="combinar-info"></div>
       <div class="botones"><button class="sec" id="pt-quitar">Quitar portada</button><button class="pri" id="pt-cerrar">Cerrar</button></div>
+      <p class="creditos">Chat satelital · creado por <b data-creador></b></p>
     </div>
   </div>
   <input type="file" id="archivo-portada" accept="image/*,video/*" hidden>
@@ -757,7 +797,7 @@ function vaciarCola() {
 }
 
 /* ============ FOTOS: perfil y chat ============ */
-const llaveFoto = () => 'chat-satelital-foto-' + NOMBRE.toLowerCase();
+const llaveFoto = () => 'chat-satelital-foto-' + (NOMBRE || '').toLowerCase();
 function pintarMini() {
   if (!NOMBRE) return;
   pintarAv($('#mi-foto'), NOMBRE[0].toUpperCase(), '#7c3aed', leer(llaveFoto()));
@@ -972,6 +1012,32 @@ document.querySelectorAll('#chips-mov .chip').forEach(c => c.onclick = () => { p
 /* Si tu sistema pide "reducir movimiento", arranca sin animaciones (puedes cambiarlo aquí) */
 aplicarMov(leer('movimiento') || ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'ninguno' : 'fluido'));
 
+/* ============ LOGO Y CREADOR ============ */
+const CREADOR = 'Panamdo';        // ← el nombre del creador: cámbialo aquí y se actualiza en toda la app
+/* Logo: un anillo con una ventana, un chat y un satélite. Usa el color del tema, así cambia con él. */
+const LOGO = (relleno = 'var(--papel)', extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${extra}
+  <circle cx="60" cy="60" r="55" stroke-width="5"/>
+  <rect x="24" y="38" width="54" height="42" rx="6" stroke-width="3.5"/>
+  <path d="M24 49h54" stroke-width="3"/>
+  <g fill="currentColor" stroke="none"><circle cx="31" cy="43.5" r="1.9"/><circle cx="37.5" cy="43.5" r="1.9"/><circle cx="44" cy="43.5" r="1.9"/></g>
+  <path d="M33 59h18M33 66h12" stroke-width="3"/>
+  <rect x="56" y="60" width="42" height="30" rx="7" stroke-width="3.5" style="fill:${relleno}"/>
+  <path d="M64 71h26M64 79h17" stroke-width="3"/>
+  <path d="M68 90l-3 8 11-7" stroke-width="3.5" style="fill:${relleno}"/>
+  <g transform="translate(87 27) rotate(35)"><rect x="-5" y="-4" width="10" height="8" rx="2" stroke-width="2.5"/><path d="M-5 0h-9M5 0h9" stroke-width="2.5"/></g>
+</svg>`;
+document.querySelectorAll('[data-logo]').forEach(n => { n.innerHTML = LOGO(); });
+document.querySelectorAll('[data-creador]').forEach(n => { n.textContent = CREADOR; });
+document.querySelector('meta[name="author"]').content = CREADOR;
+
+/* El ícono de la pestaña del navegador también toma el color del tema */
+function actualizarIcono() {
+  const color = document.documentElement.style.getPropertyValue('--c1') || '#3a3fd8';
+  const fondo = '<circle cx="60" cy="60" r="60" fill="#070a12" stroke="none"/>';
+  const svg = LOGO('#070a12', fondo).replace('<svg ', `<svg style="color:${color}" `);
+  $('#icono').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+
 /* ============ COLOR Y BRILLO ============ */
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const rgbHex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
@@ -999,11 +1065,12 @@ function girarTono(h, grados) {
 
 function aplicarTema(c1, c2, guardar = true) {
   const crudo = [c1, c2];
-  c1 = legible(c1); c2 = legible(c2);
   const raiz = document.documentElement.style;
-  raiz.setProperty('--c1', c1); raiz.setProperty('--c2', c2); raiz.setProperty('--c3', girarTono(c2, 50));
+  raiz.setProperty('--c1', c1); raiz.setProperty('--c2', c2); raiz.setProperty('--c3', girarTono(c2, 50));   // brillos y bordes: el color tal cual
+  raiz.setProperty('--k1', legible(c1)); raiz.setProperty('--k2', legible(c2));                              // fondos con texto blanco: más oscuro si hace falta
   $('#color1').value = c1; $('#color2').value = c2;
   document.querySelectorAll('#temas .tema').forEach(t => t.classList.toggle('on', t.dataset.c1 === crudo[0] && t.dataset.c2 === crudo[1]));
+  actualizarIcono();
   if (guardar) { poner('tema', JSON.stringify({ c1: crudo[0], c2: crudo[1] })); poner('combinar', 'no'); chipCombinar(); }   // elegir un color a mano apaga "combinar con la foto"
 }
 document.querySelectorAll('#temas .tema').forEach(t => t.onclick = () => aplicarTema(t.dataset.c1, t.dataset.c2));
@@ -1031,12 +1098,12 @@ function destello() {
 })();
 
 /* ============ APARIENCIA (modo oscuro) ============ */
-const APAR = ['auto', 'claro', 'oscuro'];
+const APAR = ['auto', 'claro', 'oscuro', 'neon'];
 const sistemaOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 function aplicarApariencia(a) {
   if (!APAR.includes(a)) a = 'auto';
   const oscuro = a === 'oscuro' || (a === 'auto' && !!sistemaOscuro && sistemaOscuro.matches);
-  document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+  document.documentElement.dataset.tema = a === 'neon' ? 'neon' : oscuro ? 'oscuro' : 'claro';
   document.querySelectorAll('#chips-apar .chip').forEach(c => c.classList.toggle('on', c.dataset.apar === a));
 }
 document.querySelectorAll('#chips-apar .chip').forEach(c => c.onclick = () => { poner('apariencia', c.dataset.apar); aplicarApariencia(c.dataset.apar); });
