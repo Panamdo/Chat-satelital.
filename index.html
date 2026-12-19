@@ -343,6 +343,46 @@
   :root[data-tema="neon"] .placeholder h2 { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c1) 70%, transparent)); }
   :root[data-tema="neon"] :is(.entrada input, .buscar):focus-within, :root[data-tema="neon"] .entrada input:focus { box-shadow: 0 0 0 1.5px var(--c1), 0 0 12px color-mix(in srgb, var(--c1) 50%, transparent); outline: none; }
   :root[data-tema="neon"] .tel { box-shadow: inset 0 0 0 1px var(--borde); }
+
+  /* ---------- SATÉLITE PATROCINADO ----------
+     Tarjeta fija entre los filtros y la lista de chats.
+     Para vender el espacio, cambia en el HTML: enlace, iniciales, nombre y oferta. */
+  .patrocinado {
+    display: flex; align-items: center; gap: 12px;
+    margin: 2px 18px 10px; padding: 9px 12px;
+    border-radius: 16px;
+    background: var(--acento-fondo);
+    border: 1px solid var(--borde2);
+    color: var(--tinta);
+    text-decoration: none;
+    transition: transform var(--dur) var(--rebote), box-shadow var(--dur) var(--curva);
+  }
+  .patrocinado:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--c2) 18%, transparent);
+  }
+  .patrocinado:active { transform: scale(.985); }
+  .patro-logo {
+    flex: none; width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-items: center; overflow: hidden;
+    background: var(--degradado); color: #fff;
+    font-weight: 700; font-size: .9rem; letter-spacing: .02em;
+  }
+  .patro-logo img { width: 100%; height: 100%; object-fit: cover; }
+  .patro-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .patro-fila { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .patro-fila b { font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .patro-etiqueta {
+    flex: none; padding: 2px 7px; border-radius: 999px;
+    font-size: .62rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--suave); background: var(--papel); border: 1px solid var(--borde);
+  }
+  .patro-linea { font-size: .82rem; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .patro-flecha { flex: none; width: 18px; height: 18px; color: var(--suave); opacity: .8; }
+  :root[data-tema="neon"] .patrocinado {
+    border-color: var(--c1);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--c1) 35%, transparent);
+  }
 </style>
 </head>
 <body>
@@ -376,6 +416,29 @@
       <button class="chip on" data-filtro="todos">Todos</button>
       <button class="chip" data-filtro="nuevos">No leídos</button>
     </div>
+
+    <!-- ============================================================
+         SATÉLITE PATROCINADO
+         Queda fuera de #lista a propósito: pintarLista() borra y vuelve
+         a crear la lista, así que dentro desaparecería al cambiar de filtro.
+         Datos de ejemplo: cambia el enlace, las iniciales, el nombre y la oferta.
+         ============================================================ -->
+    <a class="patrocinado"
+       href="https://ejemplo.com"
+       target="_blank"
+       rel="sponsored noopener"
+       aria-label="Patrocinado: Café Luna, 2x1 en café hasta el 30 de junio">
+      <span class="patro-logo" aria-hidden="true">CL</span>
+      <span class="patro-texto">
+        <span class="patro-fila">
+          <b>Café Luna</b>
+          <span class="patro-etiqueta">Patrocinado</span>
+        </span>
+        <span class="patro-linea">2x1 en café hasta el 30 de junio</span>
+      </span>
+      <svg class="patro-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+
     <div class="lista" id="lista"></div>
   </section>
 
