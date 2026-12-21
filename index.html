@@ -377,11 +377,25 @@
     font-size: .62rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
     color: var(--suave); background: var(--papel); border: 1px solid var(--borde);
   }
-  .patro-linea { font-size: .82rem; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .patro-linea { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .82rem; color: var(--suave); }
+  .patro-oferta { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .patro-codigo {
+    flex: none; padding: 1px 6px; border-radius: 6px;
+    font-size: .68rem; font-weight: 700; letter-spacing: .03em; white-space: nowrap;
+    color: var(--tinta); background: var(--papel);
+    border: 1px dashed color-mix(in srgb, var(--c2) 55%, var(--borde2));
+  }
+  .patro-codigo[hidden] { display: none; }
   .patro-flecha { flex: none; width: 18px; height: 18px; color: var(--suave); opacity: .8; }
   :root[data-tema="neon"] .patrocinado {
     border-color: var(--c1);
     box-shadow: 0 0 14px color-mix(in srgb, var(--c1) 35%, transparent);
+  }
+  @media (max-width: 380px) {
+    .patro-flecha { display: none; }
+    .patro-linea { flex-direction: column; align-items: flex-start; gap: 3px; }
+    .patro-fila { gap: 6px; }
+    .patro-etiqueta { padding: 2px 5px; letter-spacing: .04em; }
   }
 </style>
 </head>
@@ -421,20 +435,24 @@
          SATÉLITE PATROCINADO
          Queda fuera de #lista a propósito: pintarLista() borra y vuelve
          a crear la lista, así que dentro desaparecería al cambiar de filtro.
-         Datos de ejemplo: cambia el enlace, las iniciales, el nombre y la oferta.
+         Lo de abajo es el texto de reserva; el negocio que se muestra cada
+         día sale de la lista PATROCINADORES del script del final.
          ============================================================ -->
-    <a class="patrocinado"
+    <a class="patrocinado" id="patrocinado"
        href="https://ejemplo.com"
        target="_blank"
        rel="sponsored noopener"
-       aria-label="Patrocinado: Café Luna, 2x1 en café hasta el 30 de junio">
+       aria-label="Patrocinado: Café Luna. 2x1 en café. Código LUNA2X1">
       <span class="patro-logo" aria-hidden="true">CL</span>
       <span class="patro-texto">
         <span class="patro-fila">
-          <b>Café Luna</b>
+          <b id="patro-nombre">Café Luna</b>
           <span class="patro-etiqueta">Patrocinado</span>
         </span>
-        <span class="patro-linea">2x1 en café hasta el 30 de junio</span>
+        <span class="patro-linea">
+          <span class="patro-oferta" id="patro-oferta">2x1 en café</span>
+          <span class="patro-codigo" id="patro-codigo">Código LUNA2X1</span>
+        </span>
       </span>
       <svg class="patro-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
     </a>
@@ -1458,6 +1476,67 @@ cargarSatelites();
 setInterval(cargarSatelites, 3 * 60 * 60 * 1000);
 tick();
 setInterval(tick, 500);
+</script>
+<script>
+/* ============================================================
+   PATROCINADORES DEL SATÉLITE
+   Rotación diaria de la tarjeta patrocinada. Rellena la lista con
+   negocios REALES; los de abajo son solo ejemplos para probar.
+   Campos:
+     nombre     nombre del negocio (sale en negrita)
+     iniciales  dos letras para el círculo si no hay logo
+     logo       opcional: URL de una imagen cuadrada (PNG, JPG o SVG)
+     oferta     una línea corta, sin emojis
+     codigo     opcional: cupón que el cliente enseña en el negocio
+     enlace     web o red social del negocio (se abre en otra pestaña)
+   Para cambiar la frecuencia, ajusta DIAS_POR_PATROCINADOR:
+   1 = un negocio distinto cada día, 7 = cada semana.
+   ============================================================ */
+(function () {
+  var DIAS_POR_PATROCINADOR = 1;
+  var PATROCINADORES = [
+    { nombre: "Café Luna", iniciales: "CL", oferta: "2x1 en café", codigo: "LUNA2X1", enlace: "https://ejemplo.com" },
+    { nombre: "Panadería Trigal", iniciales: "PT", oferta: "10% en tu pedido", codigo: "TRIGAL10", enlace: "https://ejemplo.com" },
+    { nombre: "Florería Abril", iniciales: "FA", oferta: "15% en ramo pequeño", codigo: "ABRIL15", enlace: "https://ejemplo.com" }
+  ];
+
+  var tarjeta = document.getElementById('patrocinado');
+  if (!tarjeta || !PATROCINADORES.length) return;
+
+  var hoy = new Date();
+  var dia = Math.floor(Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) / 86400000);
+  var p = PATROCINADORES[Math.floor(dia / DIAS_POR_PATROCINADOR) % PATROCINADORES.length];
+
+  var porId = function (id) { return document.getElementById(id); };
+  porId('patro-nombre').textContent = p.nombre || '';
+  porId('patro-oferta').textContent = p.oferta || '';
+  if (p.enlace) tarjeta.href = p.enlace;
+
+  var codigo = porId('patro-codigo');
+  if (p.codigo) {
+    codigo.textContent = 'Código ' + p.codigo;
+    codigo.hidden = false;
+  } else {
+    codigo.textContent = '';
+    codigo.hidden = true;
+  }
+
+  var logo = tarjeta.querySelector('.patro-logo');
+  var iniciales = p.iniciales || (p.nombre || '?').slice(0, 2).toUpperCase();
+  if (p.logo) {
+    logo.textContent = '';
+    var img = document.createElement('img');
+    img.alt = '';
+    img.onerror = function () { logo.textContent = iniciales; };
+    img.src = p.logo;
+    logo.appendChild(img);
+  } else {
+    logo.textContent = iniciales;
+  }
+
+  var partes = ['Patrocinado: ' + (p.nombre || ''), p.oferta || '', p.codigo ? 'Código ' + p.codigo : ''];
+  tarjeta.setAttribute('aria-label', partes.filter(Boolean).join('. '));
+})();
 </script>
 </body>
 </html>
